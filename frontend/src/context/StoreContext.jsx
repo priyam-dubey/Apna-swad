@@ -1,4 +1,3 @@
-// frontend/src/context/StoreContext.jsx
 import axios from "axios";
 import { createContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
@@ -6,17 +5,13 @@ import { toast } from "react-toastify";
 export const StoreContext = createContext(null);
 
 const StoreContextProvider = ({ children }) => {
-  const [cartItems, setCartItems]   = useState({});
-  const [food_list, setFoodList]    = useState([]);
-  const [token, setToken]           = useState("");
-  // BUG FIX #19: VITE_BACKEND_URL was read directly — if undefined every
-  // axios call went to "undefined/api/..." and silently 404-ed.
-  // Added a localhost fallback so dev still works without a .env file.
+  const [cartItems, setCartItems] = useState({});
+  const [food_list, setFoodList] = useState([]);
+  const [token, setToken] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const url = import.meta.env.VITE_BACKEND_URL || "http://localhost:4000";
 
-  // ─── Cart: add ──────────────────────────────────────────────────────────────
   const addToCart = async (itemId) => {
-    // Optimistic UI update first
     setCartItems((prev) => ({
       ...prev,
       [itemId]: (prev[itemId] || 0) + 1,
@@ -30,7 +25,6 @@ const StoreContextProvider = ({ children }) => {
           { headers: { token } }
         );
         if (!response.data.success) {
-          // Roll back optimistic update on failure
           setCartItems((prev) => ({
             ...prev,
             [itemId]: Math.max((prev[itemId] || 1) - 1, 0),
@@ -47,7 +41,6 @@ const StoreContextProvider = ({ children }) => {
     }
   };
 
-  // ─── Cart: remove ────────────────────────────────────────────────────────────
   const removeFromCart = async (itemId) => {
     setCartItems((prev) => ({
       ...prev,
@@ -62,7 +55,6 @@ const StoreContextProvider = ({ children }) => {
           { headers: { token } }
         );
         if (!response.data.success) {
-          // Roll back
           setCartItems((prev) => ({
             ...prev,
             [itemId]: (prev[itemId] || 0) + 1,
@@ -79,7 +71,6 @@ const StoreContextProvider = ({ children }) => {
     }
   };
 
-  // ─── Cart: total ─────────────────────────────────────────────────────────────
   const getTotalCartAmount = () => {
     let total = 0;
     for (const itemId in cartItems) {
@@ -91,7 +82,6 @@ const StoreContextProvider = ({ children }) => {
     return total;
   };
 
-  // ─── Food list ───────────────────────────────────────────────────────────────
   const fetchFoodList = async () => {
     try {
       const response = await axios.get(`${url}/api/food/list`);
@@ -105,10 +95,6 @@ const StoreContextProvider = ({ children }) => {
     }
   };
 
-  // ─── Cart sync from server ───────────────────────────────────────────────────
-  // BUG FIX #20: loadCardData (typo) had no error handling — if the token
-  // was expired the catch was silent and cartItems was left as `undefined`
-  // (response.data.cartData could be null), crashing getTotalCartAmount.
   const loadCartData = async (authToken) => {
     try {
       const response = await axios.post(
@@ -121,11 +107,9 @@ const StoreContextProvider = ({ children }) => {
       }
     } catch (err) {
       console.warn("Could not load cart data:", err.message);
-      // Non-fatal — user can still browse and add items
     }
   };
 
-  // ─── Bootstrap on mount ──────────────────────────────────────────────────────
   useEffect(() => {
     const init = async () => {
       await fetchFoodList();
@@ -148,6 +132,8 @@ const StoreContextProvider = ({ children }) => {
     url,
     token,
     setToken,
+    searchQuery,
+    setSearchQuery,
   };
 
   return (

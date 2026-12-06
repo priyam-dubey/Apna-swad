@@ -7,7 +7,15 @@ import { toast } from "react-toastify";
 
 const Navbar = ({ setShowLogin }) => {
   const [menu, setMenu] = useState("home");
-  const { getTotalCartAmount, token, setToken, setCartItems } = useContext(StoreContext);
+  const [showSearch, setShowSearch] = useState(false);
+  const {
+    getTotalCartAmount,
+    token,
+    setToken,
+    setCartItems,
+    searchQuery,
+    setSearchQuery,
+  } = useContext(StoreContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -20,9 +28,7 @@ const Navbar = ({ setShowLogin }) => {
     navigate("/");
   };
 
-  const handleSectionNav = (sectionId, menuKey) => (e) => {
-    e.preventDefault();
-    setMenu(menuKey);
+  const scrollToSection = (sectionId) => {
     const scrollToTarget = () => {
       document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
     };
@@ -32,6 +38,29 @@ const Navbar = ({ setShowLogin }) => {
     } else {
       scrollToTarget();
     }
+  };
+
+  const handleSectionNav = (sectionId, menuKey) => (e) => {
+    e.preventDefault();
+    setMenu(menuKey);
+    scrollToSection(sectionId);
+  };
+
+  const handleSearchToggle = () => {
+    setShowSearch((prev) => !prev);
+    scrollToSection("food-display");
+  };
+
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+    if (location.pathname !== "/") {
+      navigate("/");
+    }
+  };
+
+  const clearSearch = () => {
+    setSearchQuery("");
+    setShowSearch(false);
   };
 
   return (
@@ -88,7 +117,39 @@ const Navbar = ({ setShowLogin }) => {
       </ul>
 
       <div className="navbar-right">
-        <button className="icon-btn" onClick={() => handleSectionNav("explore-menu", "menu")({ preventDefault: () => {} })}>
+        {showSearch && (
+          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search dishes..."
+              autoFocus
+              style={{
+                padding: "6px 10px",
+                borderRadius: "20px",
+                border: "1px solid #ccc",
+                fontSize: "14px",
+                outline: "none",
+              }}
+            />
+            <button
+              type="button"
+              onClick={clearSearch}
+              aria-label="Clear search"
+              style={{
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                fontSize: "16px",
+                padding: "0 4px",
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <button className="icon-btn" onClick={handleSearchToggle} aria-label="Search">
           <img src={assets.search_icon} alt="" style={{ width: "18px" }} />
         </button>
         <div className="navbar-search-icon">
