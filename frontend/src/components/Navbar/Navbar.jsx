@@ -1,68 +1,122 @@
 import React, { useContext, useState } from "react";
 import "./Navbar.css";
 import { assets } from "../../assets/frontend_assets/assets";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { StoreContext } from "../../context/StoreContext";
 import { toast } from "react-toastify";
 
 const Navbar = ({ setShowLogin }) => {
   const [menu, setMenu] = useState("home");
-  const { getTotalCartAmount, token, setToken } = useContext(StoreContext);
+  const { getTotalCartAmount, token, setToken, setCartItems } = useContext(StoreContext);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const logout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("role");
     setToken("");
+    setCartItems({});
     toast.success("Logout Successfully");
     navigate("/");
   };
 
+  const handleSectionNav = (sectionId, menuKey) => (e) => {
+    e.preventDefault();
+    setMenu(menuKey);
+    const scrollToTarget = () => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
+    };
+    if (location.pathname !== "/") {
+      navigate("/");
+      setTimeout(scrollToTarget, 100);
+    } else {
+      scrollToTarget();
+    }
+  };
+
   return (
     <div className="navbar">
-      <Link to="/" className="navbar-brand">
-        <div style={{
-  width:"38px", height:"38px",
-  background:"linear-gradient(135deg,#FF4500,#FF7A00)",
-  borderRadius:"10px", display:"flex",
-  alignItems:"center", justifyContent:"center",
-  fontSize:"20px"
-}}>🍛</div>
-        <span className="brand-name">Apna <span>Swad</span></span>
+      <Link to="/" className="navbar-brand" onClick={() => setMenu("home")}>
+        <div
+          style={{
+            width: "38px",
+            height: "38px",
+            background: "linear-gradient(135deg,#FF4500,#FF7A00)",
+            borderRadius: "10px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "20px",
+          }}
+        >
+          🍛
+        </div>
+        <span className="brand-name">
+          Apna <span>Swad</span>
+        </span>
       </Link>
 
       <ul className="navbar-menu">
-        <Link to="/" onClick={() => setMenu("home")} className={menu === "home" ? "active" : ""}>Home</Link>
-        <a href="#explore-menu" onClick={() => setMenu("menu")} className={menu === "menu" ? "active" : ""}>Menu</a>
-        <a href="#app-download" onClick={() => setMenu("mobile-app")} className={menu === "mobile-app" ? "active" : ""}>Mobile App</a>
-        <a href="#footer" onClick={() => setMenu("contact-us")} className={menu === "contact-us" ? "active" : ""}>Contact Us</a>
+        <Link
+          to="/"
+          onClick={() => setMenu("home")}
+          className={menu === "home" ? "active" : ""}
+        >
+          Home
+        </Link>
+        <a
+          href="#explore-menu"
+          onClick={handleSectionNav("explore-menu", "menu")}
+          className={menu === "menu" ? "active" : ""}
+        >
+          Menu
+        </a>
+        <a
+          href="#app-download"
+          onClick={handleSectionNav("app-download", "mobile-app")}
+          className={menu === "mobile-app" ? "active" : ""}
+        >
+          Mobile App
+        </a>
+        <a
+          href="#footer"
+          onClick={handleSectionNav("footer", "contact-us")}
+          className={menu === "contact-us" ? "active" : ""}
+        >
+          Contact Us
+        </a>
       </ul>
 
       <div className="navbar-right">
-        <button className="icon-btn">
-          <img src={assets.search_icon} alt="" style={{width:"18px"}} />
+        <button className="icon-btn" onClick={() => handleSectionNav("explore-menu", "menu")({ preventDefault: () => {} })}>
+          <img src={assets.search_icon} alt="" style={{ width: "18px" }} />
         </button>
         <div className="navbar-search-icon">
           <Link to="/cart">
             <button className="icon-btn">
-              <img src={assets.basket_icon} alt="" style={{width:"18px"}} />
+              <img src={assets.basket_icon} alt="" style={{ width: "18px" }} />
             </button>
           </Link>
           <div className={getTotalCartAmount() === 0 ? "" : "dot"}></div>
         </div>
         {!token ? (
-          <button className="signin-btn" onClick={() => setShowLogin(true)}>Sign In</button>
+          <button className="signin-btn" onClick={() => setShowLogin(true)}>
+            Sign In
+          </button>
         ) : (
           <div className="navbar-profile">
             <button className="icon-btn">
-              <img src={assets.profile_icon} alt="" style={{width:"22px"}} />
+              <img src={assets.profile_icon} alt="" style={{ width: "22px" }} />
             </button>
             <ul className="nav-profile-dropdown">
               <li onClick={() => navigate("/myorders")}>
-                <img src={assets.bag_icon} alt="" /><p>Orders</p>
+                <img src={assets.bag_icon} alt="" />
+                <p>Orders</p>
               </li>
               <hr />
               <li onClick={logout}>
-                <img src={assets.logout_icon} alt="" /><p>Logout</p>
+                <img src={assets.logout_icon} alt="" />
+                <p>Logout</p>
               </li>
             </ul>
           </div>

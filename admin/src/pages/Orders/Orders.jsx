@@ -1,4 +1,3 @@
-// admin/src/pages/Orders/Orders.jsx
 import React, { useContext, useEffect, useRef, useState } from "react";
 import "./Orders.css";
 import axios from "axios";
@@ -7,23 +6,16 @@ import { assets } from "../../assets/assets";
 import { StoreContext } from "../../context/StoreContext";
 import { useNavigate } from "react-router-dom";
 
-// How often to auto-refresh orders (ms). Set to 0 to disable polling.
 const POLL_INTERVAL_MS = 15_000;
 
 const Orders = ({ url }) => {
-  const navigate          = useNavigate();
+  const navigate = useNavigate();
   const { token, admin, logout } = useContext(StoreContext);
-  const [orders, setOrders]     = useState([]);
-  // BUG FIX #29: No loading / error states — blank screen with zero feedback
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState(null);
-  const pollRef                 = useRef(null);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const pollRef = useRef(null);
 
-  // ─── Fetch all orders ────────────────────────────────────────────────────────
-  // BUG FIX #30 (Admin Dashboard Pipeline — core fix):
-  // Original used GET /api/order/list. authMiddleware sets userId via req.body,
-  // which is always empty on GET requests → RBAC check returned "not admin".
-  // Now uses POST so req.body carries the decoded userId from the JWT.
   const fetchAllOrders = async (silent = false) => {
     if (!token) return;
     if (!silent) setLoading(true);
@@ -32,14 +24,13 @@ const Orders = ({ url }) => {
     try {
       const response = await axios.post(
         `${url}/api/order/list`,
-        {},                          // empty body — userId injected by authMiddleware
+        {},
         { headers: { token } }
       );
 
       if (response.data.success) {
         setOrders(response.data.data);
       } else if (response.data.message?.toLowerCase().includes("not admin")) {
-        // Token valid but user is not admin — force logout
         toast.error("Session invalid. Please log in again.");
         logout();
         navigate("/");
@@ -57,7 +48,6 @@ const Orders = ({ url }) => {
     }
   };
 
-  // ─── Update order status via dropdown ────────────────────────────────────────
   const statusHandler = async (event, orderId) => {
     const newStatus = event.target.value;
     try {
@@ -68,13 +58,12 @@ const Orders = ({ url }) => {
       );
       if (response.data.success) {
         toast.success(response.data.message);
-        // Optimistic local update — no need to refetch
         setOrders((prev) =>
           prev.map((o) => (o._id === orderId ? { ...o, status: newStatus } : o))
         );
       } else {
         toast.error(response.data.message || "Status update failed.");
-        await fetchAllOrders(true); // re-sync from server
+        await fetchAllOrders(true);
       }
     } catch (err) {
       console.error("statusHandler error:", err);
@@ -82,8 +71,6 @@ const Orders = ({ url }) => {
     }
   };
 
-  // ─── Confirm order (new dedicated endpoint) ───────────────────────────────
-  // BUG FIX #31: New confirmOrder endpoint added per spec.
   const confirmOrder = async (orderId) => {
     try {
       const response = await axios.put(
@@ -109,11 +96,7 @@ const Orders = ({ url }) => {
     }
   };
 
-  // ─── Guard + mount ────────────────────────────────────────────────────────────
   useEffect(() => {
-    // BUG FIX #32: Original guard was `!admin && !token` (AND) — only
-    // redirected when BOTH were falsy. A user with a token but admin=false
-    // could reach the orders page. Changed to OR.
     if (!admin || !token) {
       toast.error("Please login as admin first.");
       navigate("/");
@@ -122,7 +105,6 @@ const Orders = ({ url }) => {
 
     fetchAllOrders();
 
-    // Set up periodic polling for real-time-ish order updates
     if (POLL_INTERVAL_MS > 0) {
       pollRef.current = setInterval(() => fetchAllOrders(true), POLL_INTERVAL_MS);
     }
@@ -132,7 +114,6 @@ const Orders = ({ url }) => {
     };
   }, [token, admin]);
 
-  // ─── Render ───────────────────────────────────────────────────────────────────
   if (loading) {
     return (
       <div className="order add">
@@ -176,7 +157,7 @@ const Orders = ({ url }) => {
       ) : (
         <div className="order-list">
           {orders.map((order, index) => (
-            <div key={index} className="order-item">
+            <div key={order._id || index} className="order-item">
               <img src={assets.parcel_icon} alt="" />
 
               <div>
@@ -203,7 +184,6 @@ const Orders = ({ url }) => {
               <p>Items: {order.items.length}</p>
               <p>₹{order.amount}</p>
 
-              {/* Payment badge */}
               <span
                 className={`order-payment-badge ${
                   order.payment ? "paid" : "unpaid"
@@ -212,7 +192,6 @@ const Orders = ({ url }) => {
                 {order.payment ? "Paid" : "Unpaid"}
               </span>
 
-              {/* Status dropdown */}
               <select
                 onChange={(e) => statusHandler(e, order._id)}
                 value={order.status}
@@ -222,7 +201,6 @@ const Orders = ({ url }) => {
                 <option value="Delivered">Delivered</option>
               </select>
 
-              {/* Confirm button (only visible when still processing) */}
               {order.status === "Food Processing" && (
                 <button
                   className="confirm-order-btn"

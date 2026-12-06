@@ -1,4 +1,3 @@
-// frontend/src/pages/MyOrders/MyOrders.jsx
 import React, { useContext, useEffect, useState } from "react";
 import "./MyOrders.css";
 import { StoreContext } from "../../context/StoreContext";
@@ -8,10 +7,9 @@ import { toast } from "react-toastify";
 
 const MyOrders = () => {
   const { url, token } = useContext(StoreContext);
-  const [data, setData]       = useState([]);
-  // BUG FIX #24: No loading or error states — blank screen with zero feedback
+  const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError]     = useState(null);
+  const [error, setError] = useState(null);
 
   const fetchOrders = async () => {
     if (!token) return;
@@ -45,8 +43,8 @@ const MyOrders = () => {
 
   const getStatusClass = (status) => {
     const s = (status || "").toLowerCase();
-    if (s === "delivered")                        return "delivered";
-    if (s === "out for delivery")                 return "processing";
+    if (s === "delivered") return "delivered";
+    if (s === "out for delivery") return "processing";
     return "pending";
   };
 
@@ -89,7 +87,7 @@ const MyOrders = () => {
           </div>
         ) : (
           data.map((order, index) => (
-            <div key={index} className="my-orders-order">
+            <div key={order._id || index} className="my-orders-order">
               <div className="order-icon-wrap">
                 <img src={assets.parcel_icon} alt="Order" />
               </div>

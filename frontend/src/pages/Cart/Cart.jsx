@@ -2,20 +2,45 @@ import React, { useContext } from "react";
 import "./Cart.css";
 import { StoreContext } from "../../context/StoreContext";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 const Cart = () => {
   const {
-    food_list, cartItems, addToCart,
-    removeFromCart, getTotalCartAmount, url
+    food_list,
+    cartItems,
+    addToCart,
+    removeFromCart,
+    getTotalCartAmount,
+    url,
   } = useContext(StoreContext);
 
   const navigate = useNavigate();
 
-  const hasItems = food_list.some(item => cartItems[item._id] > 0);
+  const subtotal = getTotalCartAmount();
+  const deliveryFee = subtotal === 0 ? 0 : 2;
+  const total = subtotal + deliveryFee;
+  const hasItems = food_list.some((item) => cartItems[item._id] > 0);
+
+  const removeLineItem = async (itemId) => {
+    const qty = cartItems[itemId] || 0;
+    for (let i = 0; i < qty; i += 1) {
+      await removeFromCart(itemId);
+    }
+  };
+
+  const handleCheckout = () => {
+    if (!hasItems || subtotal === 0) {
+      toast.error("Your cart is empty.");
+      return;
+    }
+    navigate("/order");
+  };
 
   return (
     <div className="cart">
-      <h2 className="cart-title">Your <span>Cart</span></h2>
+      <h2 className="cart-title">
+        Your <span>Cart</span>
+      </h2>
 
       <div className="cart-items">
         <div className="cart-items-title">
@@ -33,22 +58,43 @@ const Cart = () => {
             <p>Your cart is empty. Add some delicious food! 🍛</p>
           </div>
         ) : (
-          food_list.map((item, index) => {
-            if (cartItems[item._id] > 0) {
+          food_list.map((item) => {
+            const qty = cartItems[item._id] || 0;
+            if (qty > 0) {
               return (
-                <div key={index}>
+                <div key={item._id}>
                   <div className="cart-items-title cart-items-item">
                     <img src={url + "/images/" + item.image} alt={item.name} />
                     <p>{item.name}</p>
                     <p>₹{item.price}</p>
-                    <p>{cartItems[item._id]}</p>
-                    <p>₹{item.price * cartItems[item._id]}</p>
-                    <p onClick={() => removeFromCart(item._id)} className="cross">×</p>
+                    <p>
+                      <span
+                        onClick={() => removeFromCart(item._id)}
+                        style={{ cursor: "pointer", padding: "0 6px" }}
+                      >
+                        −
+                      </span>
+                      {qty}
+                      <span
+                        onClick={() => addToCart(item._id)}
+                        style={{ cursor: "pointer", padding: "0 6px" }}
+                      >
+                        +
+                      </span>
+                    </p>
+                    <p>₹{item.price * qty}</p>
+                    <p
+                      onClick={() => removeLineItem(item._id)}
+                      className="cross"
+                    >
+                      ×
+                    </p>
                   </div>
                   <hr />
                 </div>
               );
             }
+            return null;
           })
         )}
       </div>
@@ -59,30 +105,32 @@ const Cart = () => {
           <div>
             <div className="cart-total-details">
               <p>Subtotal</p>
-              <p>₹{getTotalCartAmount()}</p>
+              <p>₹{subtotal}</p>
             </div>
             <hr />
             <div className="cart-total-details">
               <p>Delivery Fee</p>
-              <p>₹{getTotalCartAmount() === 0 ? 0 : 2}</p>
+              <p>₹{deliveryFee}</p>
             </div>
             <hr />
             <div className="cart-total-details">
               <b>Total</b>
-              <b>₹{getTotalCartAmount() === 0 ? 0 : getTotalCartAmount() + 2}</b>
+              <b>₹{total}</b>
             </div>
           </div>
-          <button onClick={() => navigate('/order')}>
-            Proceed to Checkout →
-          </button>
+          <button onClick={handleCheckout}>Proceed to Checkout →</button>
         </div>
 
         <div className="cart-promocode">
           <p className="cart-promocode-label">Have a promo code?</p>
-          <p className="cart-promocode-sub">Enter your code below to get a discount</p>
+          <p className="cart-promocode-sub">
+            Enter your code below to get a discount
+          </p>
           <div className="cart-promocode-input">
             <input type="text" placeholder="Enter promo code" />
-            <button>Apply</button>
+            <button type="button" onClick={() => toast.info("Promo codes are not active yet.")}>
+              Apply
+            </button>
           </div>
         </div>
       </div>

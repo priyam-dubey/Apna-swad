@@ -1,37 +1,59 @@
-import React, { useContext, useEffect } from 'react'
-import './Verify.css'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { StoreContext } from '../../context/StoreContext';
-import axios from 'axios';
+import React, { useContext, useEffect } from "react";
+import "./Verify.css";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { StoreContext } from "../../context/StoreContext";
+import axios from "axios";
 import { toast } from "react-toastify";
 
 const Verify = () => {
   const [searchParams] = useSearchParams();
   const success = searchParams.get("success");
   const orderId = searchParams.get("orderId");
-  const { url } = useContext(StoreContext);
+  const { url, setCartItems } = useContext(StoreContext);
   const navigate = useNavigate();
 
-  const verifyPayment = async () => {
-    const response = await axios.post(url + "/api/order/verify", { success, orderId });
-    if (response.data.success) {
-      toast.success("Order placed successfully! 🎉");
-      navigate("/myorders");
-    } else {
-      toast.error("Payment verification failed.");
-      navigate("/");
-    }
-  };
+  useEffect(() => {
+    const verifyPayment = async () => {
+      if (!orderId || !success) {
+        toast.error("Invalid payment verification link.");
+        navigate("/");
+        return;
+      }
 
-  useEffect(() => { verifyPayment(); }, []);
+      try {
+        const response = await axios.post(`${url}/api/order/verify`, {
+          success,
+          orderId,
+        });
+        if (response.data.success) {
+          setCartItems({});
+          toast.success("Order placed successfully! 🎉");
+          navigate("/myorders");
+        } else {
+          toast.error(response.data.message || "Payment verification failed.");
+          navigate("/");
+        }
+      } catch (err) {
+        console.error("verifyPayment error:", err);
+        toast.error(
+          err?.response?.data?.message ||
+            "Could not verify payment. Please check your orders."
+        );
+        navigate("/");
+      }
+    };
+
+    verifyPayment();
+  }, [orderId, success, url, setCartItems, navigate]);
 
   return (
-    <div className='verify'>
+    <div className="verify">
       <div className="verify-card">
-
         <div className="verify-brand">
           <div className="verify-brand-icon">🍛</div>
-          <span className="verify-brand-name">Apna <span>Swad</span></span>
+          <span className="verify-brand-name">
+            Apna <span>Swad</span>
+          </span>
         </div>
 
         <div className="verify-spinner-ring">
@@ -41,7 +63,8 @@ const Verify = () => {
 
         <h2 className="verify-title">Verifying your payment</h2>
         <p className="verify-subtitle">
-          Please wait while we confirm your order.<br />
+          Please wait while we confirm your order.
+          <br />
           This will only take a moment.
         </p>
 
@@ -59,7 +82,6 @@ const Verify = () => {
             Preparing your order summary
           </div>
         </div>
-
       </div>
     </div>
   );

@@ -1,17 +1,15 @@
-// backend/controllers/orderController.js
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
+import foodModel from "../models/foodModel.js";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-// BUG FIX #8: frontend_url was hardcoded to localhost — breaks in production.
-const FRONTEND_URL =
-  process.env.FRONTEND_URL || "http://localhost:5173";
+const DELIVERY_FEE = 2;
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
-// BUG FIX #9 (RBAC helper): Admin role check was copy-pasted into every
-// controller function. Extracted to a reusable helper so it cannot drift.
 const requireAdmin = async (userId, res) => {
   const user = await userModel.findById(userId);
   if (!user || user.role !== "admin") {
@@ -26,25 +24,62 @@ const requireAdmin = async (userId, res) => {
 // ─── Place order ──────────────────────────────────────────────────────────────
 const placeOrder = async (req, res) => {
   try {
-    const { userId, items, amount, address } = req.body;
+    const { userId, items, address } = req.body;
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return res
         .status(400)
         .json({ success: false, message: "Cart is empty." });
     }
 
-    const newOrder = new orderModel({ userId, items, amount, address });
+    if (!address || typeof address !== "object") {
+      return res
+        .status(400)
+        .json({ success: false, message: "Delivery address is required." });
+    }
+
+    if (!stripe) {
+      return res
+        .status(500)
+        .json({ success: false, message: "Payment gateway is not configured." });
+    }
+
+    // Recompute prices from DB when possible to prevent client-side price tampering
+    const dbFoods = await foodModel.find({
+      _id: { $in: items.map((i) => i._id).filter(Boolean) },
+    });
+    const foodMap = new Map(dbFoods.map((f) => [String(f._id), f]));
+
+    let subtotal = 0;
+    const normalizedItems = items.map((item) => {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const dbFood = item._id ? foodMap.get(String(item._id)) : null;
+      const unitPrice = dbFood ? Number(dbFood.price) : Number(item.price);
+      const safePrice = Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : 0;
+      subtotal += safePrice * qty;
+      return {
+        ...item,
+        name: dbFood ? dbFood.name : item.name,
+        price: safePrice,
+        quantity: qty,
+      };
+    });
+
+    const totalAmount = Number((subtotal + DELIVERY_FEE).toFixed(2));
+
+    const newOrder = new orderModel({
+      userId,
+      items: normalizedItems,
+      amount: totalAmount,
+      address,
+    });
     await newOrder.save();
 
-    // Clear the user's cart after order is created
-    await userModel.findByIdAndUpdate(userId, { cartData: {} });
-
-    const line_items = items.map((item) => ({
+    const line_items = normalizedItems.map((item) => ({
       price_data: {
-        currency: "inr", // BUG FIX #10: was "usd" but prices are in ₹
+        currency: "inr",
         product_data: { name: item.name },
-        unit_amount: item.price * 100,
+        unit_amount: Math.round(item.price * 100),
       },
       quantity: item.quantity,
     }));
@@ -53,17 +88,26 @@ const placeOrder = async (req, res) => {
       price_data: {
         currency: "inr",
         product_data: { name: "Delivery Charges" },
-        unit_amount: 2 * 100,
+        unit_amount: Math.round(DELIVERY_FEE * 100),
       },
       quantity: 1,
     });
 
-    const session = await stripe.checkout.sessions.create({
-      line_items,
-      mode: "payment",
-      success_url: `${FRONTEND_URL}/verify?success=true&orderId=${newOrder._id}`,
-      cancel_url: `${FRONTEND_URL}/verify?success=false&orderId=${newOrder._id}`,
-    });
+    let session;
+    try {
+      session = await stripe.checkout.sessions.create({
+        line_items,
+        mode: "payment",
+        success_url: `${FRONTEND_URL}/verify?success=true&orderId=${newOrder._id}`,
+        cancel_url: `${FRONTEND_URL}/verify?success=false&orderId=${newOrder._id}`,
+      });
+    } catch (stripeErr) {
+      await orderModel.findByIdAndDelete(newOrder._id);
+      throw stripeErr;
+    }
+
+    // Clear the user's cart only after Stripe checkout session succeeds
+    await userModel.findByIdAndUpdate(userId, { cartData: {} });
 
     return res.json({ success: true, session_url: session.url });
   } catch (error) {
@@ -74,11 +118,25 @@ const placeOrder = async (req, res) => {
   }
 };
 
-// ─── Verify payment (Stripe webhook callback) ─────────────────────────────────
+// ─── Verify payment (Stripe callback) ─────────────────────────────────────────
 const verifyOrder = async (req, res) => {
   const { orderId, success } = req.body;
+
+  if (!orderId || typeof success === "undefined") {
+    return res
+      .status(400)
+      .json({ success: false, message: "orderId and success are required." });
+  }
+
   try {
-    if (success === "true") {
+    const order = await orderModel.findById(orderId);
+    if (!order) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found." });
+    }
+
+    if (success === "true" || success === true) {
       await orderModel.findByIdAndUpdate(orderId, { payment: true });
       return res.json({ success: true, message: "Payment confirmed." });
     } else {
@@ -98,7 +156,7 @@ const userOrders = async (req, res) => {
   try {
     const orders = await orderModel
       .find({ userId: req.body.userId })
-      .sort({ date: -1 }); // newest first
+      .sort({ date: -1 });
     return res.json({ success: true, data: orders });
   } catch (error) {
     console.error("userOrders error:", error);
@@ -107,13 +165,6 @@ const userOrders = async (req, res) => {
 };
 
 // ─── Admin: list ALL orders ───────────────────────────────────────────────────
-// BUG FIX #11 (Admin Dashboard Pipeline Failure):
-// Original route was GET /api/order/list — but GET requests have no body,
-// so req.body.userId was always undefined after authMiddleware set it.
-// The RBAC check `userModel.findById(req.body.userId)` always got null → returned
-// "You are not admin" to every admin. Fixed by:
-//   1. Changing the route to POST so authMiddleware can inject userId via body.
-//   2. Using the requireAdmin helper which now reliably reads userId.
 const listOrders = async (req, res) => {
   try {
     const isAdmin = await requireAdmin(req.body.userId, res);
@@ -142,7 +193,10 @@ const updateStatus = async (req, res) => {
     const isAdmin = await requireAdmin(req.body.userId, res);
     if (!isAdmin) return;
 
-    await orderModel.findByIdAndUpdate(orderId, { status });
+    const updated = await orderModel.findByIdAndUpdate(orderId, { status }, { new: true });
+    if (!updated) {
+      return res.status(404).json({ success: false, message: "Order not found." });
+    }
     return res.json({ success: true, message: "Order status updated successfully." });
   } catch (error) {
     console.error("updateStatus error:", error);
@@ -150,9 +204,7 @@ const updateStatus = async (req, res) => {
   }
 };
 
-// ─── Admin: confirm order (new explicit confirm endpoint) ─────────────────────
-// BUG FIX #12: There was no dedicated PUT /api/orders/:id/confirm endpoint
-// as required by the spec. Added here; also exposed in orderRoute.js.
+// ─── Admin: confirm order ─────────────────────────────────────────────────────
 const confirmOrder = async (req, res) => {
   const { id } = req.params;
   try {

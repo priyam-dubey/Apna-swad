@@ -15,9 +15,13 @@ const FoodDisplay = ({ category }) => {
       <div className="food-display-header">
         <h2>
           {category === "All" ? (
-            <>Top dishes <span>near you</span></>
+            <>
+              Top dishes <span>near you</span>
+            </>
           ) : (
-            <>{category} <span>dishes</span></>
+            <>
+              {category} <span>dishes</span>
+            </>
           )}
         </h2>
         <span className="food-display-count">
@@ -31,9 +35,9 @@ const FoodDisplay = ({ category }) => {
             No dishes found in this category yet.
           </div>
         ) : (
-          filtered.map((item, index) => (
+          filtered.map((item) => (
             <FoodItem
-              key={index}
+              key={item._id}
               id={item._id}
               name={item.name}
               description={item.description}
