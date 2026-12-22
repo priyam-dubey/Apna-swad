@@ -1,0 +1,61 @@
+{
+  "name": "apna-swad-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext .ts,.tsx",
+    "test": "jest",
+    "export:android": "expo export --platform android"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/dist/",
+      "/helpers/"
+    ]
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@hookform/resolvers": "^7.0.25",
+    "axios": "^1.22.0",
+    "expo": "~58.1.4",
+    "expo-build-properties": "~58.0.12",
+    "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-image": "~58.0.19",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.1.1",
+    "expo-secure-store": "~58.0.4",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-hook-form": "^7.94.0",
+    "react-native": "0.88.2",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-webview": "14.0.1",
+    "react-native-worklets": "0.13.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/react": "~19.3.0",
+    "babel-preset-expo": "^58.0.31",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.0",
+    "jest": "^29.7.0",
+    "jest-expo": "~58.0.17",
+    "react-dom": "^19.3.0",
+    "typescript": "~6.0.3"
+  }
+}
